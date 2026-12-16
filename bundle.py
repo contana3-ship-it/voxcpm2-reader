@@ -61,7 +61,13 @@ def prepare(source,dest):
                         with z.open(i) as a, out.open('wb') as b: shutil.copyfileobj(a,b,1024**2)
                     if not (dest/'base_model/config.json').is_file(): raise ValueError('base_model thiếu config.json.')
                     (dest/'base_path.txt').write_text(str(dest/'base_model'),encoding='utf-8')
-        if m.get('includes_base_model') and not (dest/'base_path.txt').exists(): raise ValueError('Gói khai báo có base_model nhưng thiếu trọng số.')
+        if m.get('includes_base_model') and not (dest/'base_path.txt').exists():
+            # A cache-only export may retain metadata from the full original ZIP.
+            # Cache checksum and pinned revision were already verified above.
+            # The worker resolves the official base at that revision when no path exists.
+            print('Gói chỉ chứa Voice Cache; sẽ tự tải model gốc đúng revision.', flush=True)
+            m['includes_base_model'] = False
+            raw = json.dumps(m, ensure_ascii=False, indent=2).encode('utf-8')
         (dest/'profile.json').write_bytes(raw); (dest/'voice_cache.safetensors').write_bytes(data)
         return m
     except Exception:
