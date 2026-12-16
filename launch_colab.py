@@ -35,7 +35,15 @@ def launch(repo, voice_package='', namespace=None):
     if candidate.is_file() and not __import__('zipfile').is_zipfile(candidate):
         raise ValueError('Gói ZIP chưa hợp lệ. Kiểm tra tải Git LFS hoặc ZIP gốc.')
     work=Path('/content/voxcpm_reader_work'); work.mkdir(exist_ok=True)
-    root.mkdir(parents=True,exist_ok=True); outputs=root/'outputs'; outputs.mkdir(exist_ok=True)
+    root.mkdir(parents=True,exist_ok=True)
+    persistent=os.environ.get('VOX_PERSIST_DIR','').strip()
+    storage=Path(persistent).expanduser() if persistent else root
+    if persistent.startswith('/content/drive/') and not Path('/content/drive/MyDrive').is_dir():
+        raise RuntimeError('Chưa mount Google Drive. Mount trước hoặc bỏ VOX_PERSIST_DIR.')
+    storage.mkdir(parents=True,exist_ok=True)
+    outputs=storage/'outputs'; outputs.mkdir(exist_ok=True)
+    jobs=storage/'jobs'; jobs.mkdir(exist_ok=True)
+    print('Lưu checkpoint:',jobs,flush=True)
     package=work/('package_'+uuid.uuid4().hex)
     meta=prepare(candidate,package)
     print('Đã kiểm tra gói giọng:',meta.get('voice_name','voice'),flush=True)
@@ -57,7 +65,7 @@ def launch(repo, voice_package='', namespace=None):
     try:
         info=receive_event()
         if info.get('event')!='ready': raise RuntimeError(str(info))
-        ui={'__name__':'voxcpm_reader_ui','INFO':info,'worker_process':proc,'receive_event':receive_event,'LOG_PATH':log_path,'OUTPUT_DIR':outputs,'Path':Path,'split_text':split_text,'make_target':make_target}
+        ui={'__name__':'voxcpm_reader_ui','INFO':info,'worker_process':proc,'receive_event':receive_event,'LOG_PATH':log_path,'OUTPUT_DIR':outputs,'CHECKPOINT_DIR':jobs,'PERSISTENT':bool(persistent),'Path':Path,'split_text':split_text,'make_target':make_target}
         print('Model sẵn sàng:',info,flush=True)
         exec(compile((repo/'colab_ui.py').read_text(encoding='utf-8'),str(repo/'colab_ui.py'),'exec'),ui)
         return ui

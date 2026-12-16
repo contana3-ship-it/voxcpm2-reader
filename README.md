@@ -1,4 +1,4 @@
-# VoxCPM2 Reader Studio V3.0 — GitHub Models Edition
+# VoxCPM2 Reader Studio V3.0.2 — GitHub Models Edition
 
 Ứng dụng đọc văn bản tiếng Việt bằng gói giọng đã clone. Không cần mount Google Drive, không cần tải lại audio hoặc clone lại giọng. Dùng VoxCPM 2.0.3 và gói Voice Cache schema 1 từ Clone Studio V1.3/V2.x. Model gốc được tải theo commit ghi trong profile nếu gói không có base_model.
 
@@ -25,3 +25,14 @@ Nếu có nhiều gói, ưu tiên thư mục `models/narrator`; nếu không có
 
 ## Kiểm thử
 `python -m unittest discover -s tests -v` — kiểm thử gói, checksum, phân đoạn, chọn giọng, mô phỏng sửa trọng số thiếu. Không cần GPU. Chưa bao gồm inference thật.
+
+## V3.0.2 — chạy tác vụ thật trong cell và khôi phục
+
+Colab có thể thu hồi runtime dù đang chạy; bản này không dùng vòng lặp idle giả. Notebook vẫn giữ giao diện tương tác. Để lưu bền vững, đặt `SAVE_TO_DRIVE=True` hoặc mount Drive rồi đặt `os.environ['VOX_PERSIST_DIR']='/content/drive/MyDrive/VoxCPM2-Reader'` trước khi `%run -i install.py`.
+
+- Mỗi đoạn WAV được ghi và đổi tên sau khi hoàn thành; đoạn hợp lệ được tái sử dụng nếu toàn bộ văn bản, tham số và giọng giống nhau.
+- Tệp `jobs/last_job.json` lưu văn bản và chỉ đạo gần nhất, có thể chứa nội dung riêng tư. `jobs/<hash>/` lưu WAV từng đoạn; `outputs/` lưu WAV hoàn chỉnh. Không chạy đồng thời nhiều phiên trên cùng thư mục lưu.
+- Sau khi mất phiên, khởi động lại, chọn cùng giọng, bấm **Khôi phục nội dung gần nhất**, rồi **Tạo audio**.
+- Muốn cell giữ trạng thái Running trong khi thực sự tổng hợp: nhập văn bản vào form (không bấm Tạo audio), chạy cell `VOX_UI['run_from_cell']()`. Hoặc truyền trực tiếp `VOX_UI['run_from_cell']('Xin chào', 'Warm, natural narration')`. Dừng cell sẽ dừng worker; khởi động lại để khôi phục.
+- Không có tùy chọn nào bảo đảm giữ GPU mãi; checkpoint ở /content sẽ mất nếu VM bị xóa. Có thể xóa thư mục `jobs/` sau khi hoàn thành để giải phóng dung lượng, không xóa nếu cần tiếp tục.
+- Đã bao gồm bản sửa V3.0.1 cho profile khai báo base_model nhưng không đóng gói.
