@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "mode": "reference",
+  "voice_name": "narrator",
+  "model_id": "openbmb/VoxCPM2",
+  "model_revision": "7936080b41163874f38610f46f438e2c0757f9fd",
+  "voxcpm_version": "2.0.3",
+  "reference_start_seconds": 70.0,
+  "reference_duration_seconds": 30.0,
+  "sample_rate": 48000,
+  "cache_shape": [
+    188,
+    4,
+    64
+  ],
+  "cache_sha256": "8bbce8efc6ac461db729b64bf71e5c054a05730d1289b60eb60cdd8e6766a228",
+  "includes_reference": true,
+  "includes_base_model": true
+}
