@@ -28,7 +28,7 @@ def main(namespace):
     subprocess.run(['nvidia-smi','-L'],check=True)
     hydrate(REPO)
     sys.path.insert(0,str(REPO))
-    for name in ('bundle','reader_utils','launch_colab','checkpoints'):
+    for name in ('bundle','reader_utils','launch_colab','checkpoints','audiobook'):
         sys.modules.pop(name,None)
     launcher=runpy.run_path(str(REPO/'launch_colab.py'))
     return launcher['launch'](REPO,os.environ.get('VOX_VOICE',''),namespace)

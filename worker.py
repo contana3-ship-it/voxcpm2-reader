@@ -40,46 +40,21 @@ if t.ndim!=3 or list(t.shape)!=m.get('cache_shape') or tuple(t.shape[1:])!=(engi
 cache={'mode':'reference','ref_audio_feat':t}
 sr=int(engine.sample_rate)
 if sr!=int(m['sample_rate']): raise ValueError('Sample rate không khớp hồ sơ.')
-send({'event':'ready','voice':m.get('voice_name','voice'),'gpu':torch.cuda.get_device_name(0),'sample_rate':sr,'source':source,'revision':m['model_revision']})
+send({'event':'ready','voice':m.get('voice_name','voice'),'gpu':torch.cuda.get_device_name(0),'sample_rate':sr,'source':source,'revision':m['model_revision'],'cache_sha256':m['cache_sha256']})
+
+from audiobook import run_chapter
+
+def render(target,steps,seed):
+    torch.manual_seed(seed); torch.cuda.manual_seed_all(seed)
+    kwargs=dict(target_text=target,prompt_cache=cache,inference_timesteps=steps,cfg_value=2.0,retry_badcase=True)
+    if "seed" in inspect.signature(engine._generate_with_prompt_cache).parameters: kwargs["seed"]=seed
+    result=engine.generate_with_prompt_cache(**kwargs)
+    wav=result[0] if isinstance(result,(tuple,list)) else result
+    if torch.is_tensor(wav): wav=wav.detach().float().cpu().numpy()
+    return wav
 
 def synth(a):
-    chunks=split_text(a['text'],int(a['chunk_size']))
-    enabled=bool(a['enabled']); instruction=a['instruction']
-    steps=int(a['steps']); gap=int(a['gap_ms']); seed=int(a['seed'])
-    if not 4<=steps<=50 or not 0<=gap<=1000 or not 0<=seed<2**31: raise ValueError('Tham số ngoài phạm vi.')
-    make_target(chunks[0],instruction,enabled) # validate instruction before creating output
-    total=sum(map(len,chunks)); done=0
-    path=Path(a['output']); partial=path.with_suffix('.part.wav'); frames=0
-    job_dir=Path(a.get('checkpoint_root') or root/'jobs')/job_key(a,m,sr)
-    job_dir.mkdir(parents=True,exist_ok=True)
-    send({'event':'start','total':len(chunks),'chars':total})
-    try:
-        with sf.SoundFile(str(partial),mode='w',samplerate=sr,channels=1,subtype='PCM_16',format='WAV') as out:
-            for i,chunk in enumerate(chunks):
-                target=make_target(chunk,instruction,enabled)
-                send({'event':'segment','index':i+1,'total':len(chunks),'done':done,'chars':total})
-                segment_path=job_dir/f'{i:08d}.wav'
-                wav=read_segment(segment_path,sr)
-                reused=wav is not None
-                if not reused:
-                    torch.manual_seed(seed+i); torch.cuda.manual_seed_all(seed+i)
-                    kwargs=dict(target_text=target,prompt_cache=cache,inference_timesteps=steps,cfg_value=2.0,retry_badcase=True)
-                    if "seed" in inspect.signature(engine._generate_with_prompt_cache).parameters: kwargs["seed"]=seed+i
-                    result=engine.generate_with_prompt_cache(**kwargs)
-                    wav=result[0] if isinstance(result,(tuple,list)) else result
-                    if torch.is_tensor(wav): wav=wav.detach().float().cpu().numpy()
-                    wav=np.asarray(wav,dtype=np.float32).reshape(-1)
-                    if not wav.size or not np.isfinite(wav).all(): raise RuntimeError(f'Audio đoạn {i+1} lỗi hoặc rỗng.')
-                    write_segment(segment_path,np.clip(wav,-1,1),sr)
-                    wav=read_segment(segment_path,sr)
-                    if wav is None: raise RuntimeError(f'Không xác minh được checkpoint đoạn {i+1}.')
-                if i and gap: out.write(np.zeros(round(sr*gap/1000),dtype=np.float32)); frames+=round(sr*gap/1000)
-                out.write(np.clip(wav,-1,1)); frames+=len(wav); out.flush()
-                done+=len(chunks[i]); send({'event':'progress','index':i+1,'total':len(chunks),'done':done,'chars':total,'audio_seconds':frames/sr,'reused':reused})
-        os.replace(partial,path)
-    except Exception:
-        partial.unlink(missing_ok=True); raise
-    return {'event':'result','path':str(path),'audio_seconds':frames/sr,'segments':len(chunks),'sample_rate':sr}
+    return run_chapter(a,m,sr,render,send)
 
 for line in sys.stdin:
     try:
